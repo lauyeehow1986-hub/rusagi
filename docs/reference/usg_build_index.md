@@ -83,7 +83,7 @@ usg_index_info(idx)
 #> [1] "rusagi_index_v1"
 #> 
 #> $meta$created_at_utc
-#> [1] "2026-11-27T16:04:43Z"
+#> [1] "2026-11-27T23:48:35Z"
 #> 
 #> $meta$n_concepts
 #> [1] 112
