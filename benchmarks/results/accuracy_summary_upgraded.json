@@ -1,0 +1,90 @@
+{
+  "accuracy": [
+    {
+      "engine": "Java Usagi v1.4.3",
+      "slice": "OVERALL",
+      "n": 206,
+      "recall_at_1": 0.8641,
+      "recall_at_5": 0.9029,
+      "mrr": 0.8835
+    },
+    {
+      "engine": "Java Usagi v1.4.3",
+      "slice": "exact_clean",
+      "n": 80,
+      "recall_at_1": 1,
+      "recall_at_5": 1,
+      "mrr": 1
+    },
+    {
+      "engine": "Java Usagi v1.4.3",
+      "slice": "noisy_dosage",
+      "n": 60,
+      "recall_at_1": 0.95,
+      "recall_at_5": 0.9833,
+      "mrr": 0.9667
+    },
+    {
+      "engine": "Java Usagi v1.4.3",
+      "slice": "international_typo",
+      "n": 50,
+      "recall_at_1": 0.52,
+      "recall_at_5": 0.64,
+      "mrr": 0.58
+    },
+    {
+      "engine": "Java Usagi v1.4.3",
+      "slice": "nonstandard_maps_to",
+      "n": 16,
+      "recall_at_1": 0.9375,
+      "recall_at_5": 0.9375,
+      "mrr": 0.9375
+    },
+    {
+      "engine": "rusagi (upgraded)",
+      "slice": "OVERALL",
+      "n": 206,
+      "recall_at_1": 0.9951,
+      "recall_at_5": 1,
+      "mrr": 0.9976
+    },
+    {
+      "engine": "rusagi (upgraded)",
+      "slice": "exact_clean",
+      "n": 80,
+      "recall_at_1": 1,
+      "recall_at_5": 1,
+      "mrr": 1
+    },
+    {
+      "engine": "rusagi (upgraded)",
+      "slice": "noisy_dosage",
+      "n": 60,
+      "recall_at_1": 1,
+      "recall_at_5": 1,
+      "mrr": 1
+    },
+    {
+      "engine": "rusagi (upgraded)",
+      "slice": "international_typo",
+      "n": 50,
+      "recall_at_1": 0.98,
+      "recall_at_5": 1,
+      "mrr": 0.99
+    },
+    {
+      "engine": "rusagi (upgraded)",
+      "slice": "nonstandard_maps_to",
+      "n": 16,
+      "recall_at_1": 1,
+      "recall_at_5": 1,
+      "mrr": 1
+    }
+  ],
+  "phi_audit": {
+    "n_phi_terms": 10,
+    "java_leaked": 10,
+    "rusagi_leaked_csv": 0,
+    "rusagi_leaked_sssom": 0
+  }
+}

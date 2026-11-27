@@ -1,0 +1,12 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*.Rcheck/
+*.tar.gz
+*.duckdb*
+benchmarks/usagi_java/
+benchmarks/vocab/
+benchmarks/out_java/
+benchmarks/out_r/
+benchmarks/*.zip

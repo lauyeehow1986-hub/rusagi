@@ -1,0 +1,12 @@
+{
+  "mode": "upgraded",
+  "index_build_sec": 0.4,
+  "index_disk_mb": 5.262,
+  "query_in_process_sec": 0.44,
+  "query_plus_exports_sec": 0.44,
+  "peak_r_heap_mb": 94.2,
+  "n_concepts": 2490,
+  "n_docs": 3564,
+  "n_queries": 216,
+  "phi_blocked": 10
+}

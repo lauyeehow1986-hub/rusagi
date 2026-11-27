@@ -1,0 +1,206 @@
+---
+title: "Benchmark: rusagi vs. OHDSI Usagi v1.4.3"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Benchmark: rusagi vs. OHDSI Usagi v1.4.3}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7.6,
+  fig.height = 4.6,
+  dpi = 144
+)
+```
+
+## Methodology & Open-Source Corpus
+
+To evaluate `rusagi` (`0.1.0`) fairly against the upstream **OHDSI Usagi `v1.4.3`** (`Usagi_v1.4.3.jar`, Java 8 `jre1.8.0_503`, Berkeley DB JE + Apache Lucene), both engines were benchmarked head-to-head on identical inputs derived from open-source **OHDSI Eunomia** (`GiBleed_5.5.zip` and `Synthea27Nj_5.4.zip`) standardized into shared tab-delimited ATHENA files:
+
+- **Shared vocabulary corpus**: `2,490` concepts, `1,074` synonyms, `5,257` concept relationships, and `669` ancestors.
+- **Evaluation query set (`216` total rows)**:
+  - `exact_clean` (`n = 80`): exact OMOP standard concept names across Condition, Drug, Measurement, and Procedure domains.
+  - `noisy_dosage` (`n = 60`): drug labels with route/strength clutter (`500mg oral tablet`, `10mg PO daily`) plus word-reordered non-drug strings.
+  - `international_typo` (`n = 50`): clinical shorthand (`HTN`, `T2DM`, `CKD`, `FBC`, `CXR`), Commonwealth drug names and spellings (`Paracetamol`, `Salbutamol`, `Adrenaline`, `Frusemide`, `Haemoglobin A1c`, `Oedema`), and realistic typos (`Hypertnesion`, `Atorvastin`, `Appendectmy`).
+  - `nonstandard_maps_to` (`n = 16`): non-standard source concepts requiring `"Maps to"` traversal.
+  - `phi_safety` (`n = 10`): synthetic patient identifiers (NRIC, SSN, MRN, email, UUID, IPv4, phone number, multi-sentence clinical narrative) embedded to verify export redaction.
+
+All reproduction scripts, Java harness (`UsagiBenchDriver.java`), query CSV, and raw JSON outputs live in [`benchmarks/`](https://github.com/lauyeehow1986-hub/rusagi/tree/main/benchmarks).
+
+## 1. Speed Comparison (Build & 216-Term Batch Query)
+
+```{r speed-chart, echo = FALSE}
+pal <- c(java = "#1b4965", r_cold = "#6c757d", r_inproc = "#2a9d8f", warn = "#e76f51")
+
+phases <- c("Index Build", "Batch Query (216 terms)")
+mat_sec <- rbind(
+  "Java Usagi v1.4.3" = c(1.072, 9.281),
+  "rusagi (cold-start CLI)" = c(0.829, 0.821),
+  "rusagi (in-process)" = c(0.400, 0.440)
+)
+
+op <- par(mar = c(4.5, 5, 3.2, 1.5), bty = "l")
+bp <- barplot(
+  mat_sec,
+  beside = TRUE,
+  names.arg = phases,
+  col = c(pal["java"], pal["r_cold"], pal["r_inproc"]),
+  border = NA,
+  ylim = c(0, 11.2),
+  ylab = "Elapsed Wall-Clock Time (seconds)",
+  main = "Runtime Comparison: rusagi 0.1.0 vs. Java Usagi v1.4.3",
+  cex.main = 1.05
+)
+grid(nx = NA, ny = NULL, lty = "dotted", col = "#d9d9d9")
+barplot(
+  mat_sec,
+  beside = TRUE,
+  names.arg = phases,
+  col = c(pal["java"], pal["r_cold"], pal["r_inproc"]),
+  border = NA,
+  add = TRUE
+)
+text(bp, mat_sec + 0.35, labels = sprintf("%.3fs", mat_sec), cex = 0.85, font = 2)
+legend(
+  "topleft",
+  legend = c("Java Usagi v1.4.3 (CLI)", "rusagi 0.1.0 (cold-start CLI)", "rusagi 0.1.0 (in-process)"),
+  fill = c(pal["java"], pal["r_cold"], pal["r_inproc"]),
+  border = NA,
+  bty = "n",
+  cex = 0.9
+)
+par(op)
+```
+
+- **Cold-start CLI**: `rusagi` runs **1.29x faster** at index build (`0.829 s` vs. `1.072 s`, `0.460 s` in-script) and **11.30x faster** at 216-term batch query + Usagi CSV export (`0.821 s` vs. `9.281 s`, `0.460 s` in-script).
+- **In-process R session**: `rusagi` builds in **`0.400 s`** (**2.68x faster**) and evaluates all `216` terms plus top-5 CSV, SSSOM TSV, and Usagi CSV exports in **`0.440 s`** (**21.09x faster**).
+- **Disk & OS working set**: `rusagi` stores exact terms, BM25 inverted postings, ART indexes, and token-level 3-grams in a single **`5.012 MB`** DuckDB file (`5.262 MB` in-process vs. `1.199 MB` for Java BDB+Lucene), with `170.39 MB` build / `174.61 MB` query OS working set (`94.2 MB` R heap vs. `65.35 MB` / `56.91 MB` Java).
+
+## 2. Recall@1 Accuracy by Clinical Term Difficulty (`n = 206`)
+
+```{r recall1-chart, echo = FALSE}
+pal <- c(java = "#1b4965", rusagi = "#2a9d8f")
+slices <- c("OVERALL\n(n=206)", "exact_clean\n(n=80)", "noisy_dosage\n(n=60)", "international_typo\n(n=50)", "nonstandard_maps_to\n(n=16)")
+r1_mat <- rbind(
+  "Java Usagi v1.4.3" = c(0.8641, 1.0000, 0.9500, 0.5200, 0.9375) * 100,
+  "rusagi 0.1.0" = c(0.9951, 1.0000, 1.0000, 0.9800, 1.0000) * 100
+)
+
+op <- par(mar = c(5.2, 4.8, 3.2, 1.5), bty = "l")
+bp <- barplot(
+  r1_mat,
+  beside = TRUE,
+  names.arg = slices,
+  col = c(pal["java"], pal["rusagi"]),
+  border = NA,
+  ylim = c(0, 118),
+  ylab = "Top-1 Recall (%)",
+  main = "Recall@1 Across Eunomia & International Terminology Slices",
+  cex.names = 0.84,
+  cex.main = 1.05
+)
+grid(nx = NA, ny = NULL, lty = "dotted", col = "#d9d9d9")
+barplot(
+  r1_mat,
+  beside = TRUE,
+  col = c(pal["java"], pal["rusagi"]),
+  border = NA,
+  axes = FALSE,
+  axisnames = FALSE,
+  add = TRUE
+)
+text(bp, r1_mat + 2.8, labels = sprintf("%.1f%%", r1_mat), cex = 0.78, font = 2)
+legend(
+  "bottomright",
+  legend = c("Java Usagi v1.4.3", "rusagi 0.1.0"),
+  fill = c(pal["java"], pal["rusagi"]),
+  border = NA,
+  bg = "white",
+  cex = 0.9
+)
+par(op)
+```
+
+## 3. Ranking Quality: Recall@5 & Mean Reciprocal Rank (MRR)
+
+```{r mrr-r5-chart, echo = FALSE}
+pal <- c(java_mrr = "#1b4965", r_mrr = "#2a9d8f", java_r5 = "#6c757d", r_r5 = "#e76f51")
+slices_short <- c("OVERALL", "exact_clean", "noisy_dosage", "intl_typo", "maps_to")
+rank_mat <- rbind(
+  "Java MRR" = c(0.8835, 1.0000, 0.9667, 0.5800, 0.9375) * 100,
+  "rusagi MRR" = c(0.9976, 1.0000, 1.0000, 0.9900, 1.0000) * 100,
+  "Java Recall@5" = c(0.9029, 1.0000, 0.9833, 0.6400, 0.9375) * 100,
+  "rusagi Recall@5" = c(1.0000, 1.0000, 1.0000, 1.0000, 1.0000) * 100
+)
+
+op <- par(mar = c(4.8, 4.8, 3.2, 1.5), bty = "l")
+bp <- barplot(
+  rank_mat,
+  beside = TRUE,
+  names.arg = slices_short,
+  col = pal,
+  border = NA,
+  ylim = c(0, 118),
+  ylab = "Score (%)",
+  main = "Candidate Ranking Quality: MRR & Recall@5",
+  cex.names = 0.88,
+  cex.main = 1.05
+)
+grid(nx = NA, ny = NULL, lty = "dotted", col = "#d9d9d9")
+barplot(
+  rank_mat,
+  beside = TRUE,
+  col = pal,
+  border = NA,
+  axes = FALSE,
+  axisnames = FALSE,
+  add = TRUE
+)
+legend(
+  "bottomright",
+  legend = c("Java Usagi MRR", "rusagi MRR", "Java Usagi Recall@5", "rusagi Recall@5"),
+  fill = pal,
+  border = NA,
+  bg = "white",
+  ncol = 2,
+  cex = 0.82
+)
+par(op)
+```
+
+| Evaluation Slice | `n` | Java Usagi (R@1 / R@5 / MRR) | `rusagi` 0.1.0 (R@1 / R@5 / MRR) | Recall@1 Gain |
+| :--- | :--- | :--- | :--- | :--- |
+| **`OVERALL`** | **206** | `0.8641` / `0.9029` / `0.8835` | **`0.9951` / `1.0000` / `0.9976`** | **+13.10 pp** |
+| `exact_clean` | 80 | `1.0000` / `1.0000` / `1.0000` | **`1.0000` / `1.0000` / `1.0000`** | `0.00 pp` |
+| `noisy_dosage` | 60 | `0.9500` / `0.9833` / `0.9667` | **`1.0000` / `1.0000` / `1.0000`** | **+5.00 pp** |
+| `international_typo` | 50 | `0.5200` / `0.6400` / `0.5800` | **`0.9800` / `1.0000` / `0.9900`** | **+46.00 pp** |
+| `nonstandard_maps_to` | 16 | `0.9375` / `0.9375` / `0.9375` | **`1.0000` / `1.0000` / `1.0000`** | **+6.25 pp** |
+
+## 4. Zero-PHI Privacy Audit & Usagi CSV Interoperability
+
+```{r phi-chart, echo = FALSE}
+op <- par(mar = c(5.5, 4.8, 3.2, 1.5), bty = "l")
+phi_vals <- c(10, 0, 0)
+phi_cols <- c("#e76f51", "#2a9d8f", "#1b4965")
+bp <- barplot(
+  phi_vals,
+  names.arg = c("Java Usagi v1.4.3\n(Usagi CSV)", "rusagi 0.1.0\n(Usagi CSV)", "rusagi 0.1.0\n(SSSOM TSV)"),
+  col = phi_cols,
+  border = NA,
+  ylim = c(0, 12),
+  ylab = "Synthetic PHI Terms Leaked (of 10)",
+  main = "Zero-PHI Export Guard Audit (phi_safety Slice, n = 10)",
+  cex.main = 1.05
+)
+grid(nx = NA, ny = NULL, lty = "dotted", col = "#d9d9d9")
+barplot(phi_vals, col = phi_cols, border = NA, axes = FALSE, add = TRUE)
+text(bp, phi_vals + 0.55, labels = sprintf("%d / 10 leaked", phi_vals), cex = 0.9, font = 2)
+par(op)
+```
+
+- **Zero-PHI Protection**: Whereas Java Usagi `v1.4.3` wrote all **`10 / 10`** synthetic PII terms (`S1234567A`, `123-45-6789`, `MRN-998877`, email, UUID, IPv4, phone, narrative text) straight to its exported CSV, `rusagi` flagged all `10` as `PHI_BLOCKED` and leaked **`0 / 10`** to either Usagi CSV or SSSOM TSV exports.
+- **Bidirectional Interop Verified**: Reading Java Usagi's `216`-row CSV export via `usg_read_usagi_csv()` and running `usg_check_drift()` against the Eunomia DuckDB index completed cleanly with `OK = 212`, `unmapped = 0`.

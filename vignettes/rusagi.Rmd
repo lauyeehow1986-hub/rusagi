@@ -1,0 +1,124 @@
+---
+title: "Get Started with rusagi"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Get Started with rusagi}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+`rusagi` replaces the Java/Lucene OHDSI Usagi tool with a pure-R, out-of-core
+DuckDB SQL clinical terminology mapping workbench. It operates offline using
+only built-in DuckDB SQL primitives (exact matching, Okapi BM25, character
+3-grams, and Jaro-Winkler reranking) without external DuckDB extensions.
+
+## 1. Build an Offline Vocabulary Index
+
+In production workflows, pass a directory containing ATHENA `CONCEPT.csv`,
+`CONCEPT_SYNONYM.csv`, and `CONCEPT_RELATIONSHIP.csv` files to
+`usg_build_index()`. For self-contained demonstrations, `usg_demo_vocab()`
+provides a mini OMOP CDM v5.4 corpus:
+
+```{r build-index}
+library(rusagi)
+
+idx <- usg_build_index(usg_demo_vocab())
+print(idx)
+```
+
+## 2. Normalize International Terms & Map in Batch
+
+Local hospital codebooks frequently mix clinical shorthand (`HTN`, `T2DM`,
+`FBC`), UK/Commonwealth drug names and spellings (`Paracetamol`,
+`Salbutamol`, `Haemoglobin`), minor typos (`Hypertnesion`), and non-standard
+billing codes (`I10`). `usg_match_profile()` configures normalization and
+Zero-PHI safeguards, and `usg_map_terms()` evaluates the full batch inside
+DuckDB:
+
+```{r map-terms}
+terms <- data.frame(
+  source_code = c("DX1", "DX2", "DX3", "RX1", "RX2", "LAB1", "PHI1"),
+  source_label = c(
+    "HTN",
+    "T2DM",
+    "Hypertnesion",
+    "Paracetamol 500mg",
+    "Salbutamol",
+    "Haemoglobin A1c",
+    "S1234567A"
+  ),
+  frequency = c(240L, 185L, 12L, 310L, 90L, 145L, 1L),
+  domain_hint = c("Condition", "Condition", "Condition", "Drug", "Drug", "Measurement", ""),
+  stringsAsFactors = FALSE
+)
+
+prof <- usg_match_profile("sg", strip_dosage_noise = TRUE)
+res <- usg_map_terms(terms, index = idx, profile = prof)
+print(res)
+```
+
+Notice how:
+
+- `HTN` and `T2DM` expand cleanly and hit standard SNOMED concepts at Tier 1.
+- `Paracetamol 500mg` and `Salbutamol` normalize to `Acetaminophen` and
+  `Albuterol` (RxNorm standard concepts).
+- `Hypertnesion` is recovered via character 3-gram + Jaro-Winkler matching.
+- `S1234567A` triggers the Zero-PHI guard (`PHI_BLOCKED`) and is never sent to
+  any external escalation hook or written into exports.
+
+## 3. Clinician HITL Review & Standards Exports
+
+Review and approve candidate mappings via `usg_review_mappings()`, then export
+to SSSOM TSV, OMOP `SOURCE_TO_CONCEPT_MAP`, and 17-column Usagi CSV inside a
+temporary directory:
+
+```{r review-export}
+res_rev <- usg_review_mappings(
+  res,
+  source_codes = c("DX1", "DX2", "DX3", "RX1", "RX2", "LAB1"),
+  action = "approve",
+  reviewer = "dr_tan",
+  comment = "Verified against ICD10/RxNorm standards"
+)
+
+out_dir <- tempfile("usg_vig_")
+dir.create(out_dir, recursive = TRUE)
+
+sssom_path <- file.path(out_dir, "mappings.sssom.tsv")
+stcm_path <- file.path(out_dir, "source_to_concept_map.csv")
+usagi_path <- file.path(out_dir, "usagi_compat.csv")
+
+usg_write_sssom(res_rev, sssom_path)
+stcm <- usg_write_stcm(res_rev, source_vocabulary_id = "HOSP_SG_LOCAL", path = stcm_path)
+usg_write_usagi_csv(res_rev, usagi_path)
+
+nrow(stcm)
+head(stcm[, c("source_code", "target_concept_id", "target_vocabulary_id")])
+
+unlink(out_dir, recursive = TRUE)
+```
+
+## 4. Audit Vocabulary Drift on Refresh
+
+`usg_check_drift()` compares existing mappings against a refreshed index to
+flag deprecated (`D`), upgraded (`U`), non-standard, or missing concept IDs and
+surfaces replacement `"Maps to"` targets:
+
+```{r drift-check}
+legacy <- data.frame(
+  source_code = c("OLD1", "OLD2", "NONSTD1", "OK1"),
+  target_concept_id = c(9900001L, 9900002L, 45591027L, 320128L),
+  stringsAsFactors = FALSE
+)
+drift <- usg_check_drift(legacy, idx)
+print(drift)
+
+usg_close_index(idx)
+```

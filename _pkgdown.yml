@@ -1,0 +1,59 @@
+url: https://lauyeehow1986-hub.github.io/rusagi/
+template:
+  bootstrap: 5
+
+home:
+  title: "rusagi: Privacy-Preserving Clinical Terminology Mapper for OMOP"
+  description: >
+    Pure-R and DuckDB replacement for OHDSI Usagi with international clinical
+    normalization, Zero-PHI export protection, SSSOM interoperability, and
+    verified speed and accuracy gains over Java Usagi v1.4.3.
+  links:
+    - text: Benchmark vs. Java Usagi
+      href: articles/benchmark.html
+    - text: Source & Benchmark Scripts
+      href: https://github.com/lauyeehow1986-hub/rusagi/tree/main/benchmarks
+    - text: Companion Profiler (rwhiterabbit)
+      href: https://lauyeehow1986-hub.github.io/rwhiterabbit/
+
+navbar:
+  structure:
+    left: [intro, reference, benchmark, news]
+    right: [search, github]
+  components:
+    benchmark:
+      text: Benchmark
+      href: articles/benchmark.html
+
+reference:
+  - title: "Vocabulary Corpus & DuckDB Index"
+    desc: "Build, open, inspect, and close local zero-extension DuckDB indexes over ATHENA or demo OMOP vocabularies."
+    contents:
+      - usg_demo_vocab
+      - usg_build_index
+      - usg_open_index
+      - usg_close_index
+      - usg_index_info
+  - title: "Normalization, Batch Mapping & Escalation"
+    desc: "Regional clinical normalization, Zero-PHI guards, multi-tier DuckDB SQL retrieval, and optional Tier-3 escalation."
+    contents:
+      - usg_match_profile
+      - usg_map_terms
+      - usg_omophub_escalator
+  - title: "Clinician Review, Drift Audit & Interactive UI"
+    desc: "Human-in-the-loop review queues, ATHENA vocabulary drift verification, and optional Shiny curation workbench."
+    contents:
+      - usg_review_mappings
+      - usg_check_drift
+      - usg_launch_app
+  - title: "Standards Interoperability (SSSOM, OMOP STCM, Usagi CSV)"
+    desc: "Bidirectional import and export for SSSOM TSV, OMOP CDM v5.4 SOURCE_TO_CONCEPT_MAP, and 17-column Java Usagi CSV."
+    contents:
+      - usg_write_sssom
+      - usg_read_sssom
+      - usg_write_stcm
+      - usg_write_usagi_csv
+      - usg_read_usagi_csv
+  - title: "Package Overview"
+    contents:
+      - rusagi-package

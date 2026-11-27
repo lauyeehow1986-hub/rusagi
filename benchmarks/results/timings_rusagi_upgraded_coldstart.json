@@ -1,0 +1,10 @@
+﻿{
+    "mode":  "upgraded",
+    "coldstart_build_sec":  0.829,
+    "coldstart_build_peak_ws_mb":  170.39,
+    "coldstart_index_disk_mb":  5.012,
+    "coldstart_query_sec":  0.821,
+    "coldstart_query_peak_ws_mb":  174.61,
+    "build_stdout":  "rusagi_build_in_script_sec=0.460",
+    "query_stdout":  "rusagi_query_in_script_sec=0.460"
+}

@@ -1,0 +1,10 @@
+﻿{
+    "engine":  "OHDSI Usagi v1.4.3 (Java 8)",
+    "index_build_sec":  1.072,
+    "index_build_peak_ws_mb":  65.35,
+    "index_disk_mb":  1.199,
+    "query_sec":  9.281,
+    "query_peak_ws_mb":  56.91,
+    "predictions_exists":  true,
+    "usagi_csv_exists":  true
+}
