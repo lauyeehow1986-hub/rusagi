@@ -339,7 +339,7 @@ usg_build_index <- function(
       concept_id,
       doc_text,
       norm_text,
-      CAST(len(list_filter(string_split(norm_text, ' '), x -> length(x) > 0)) AS INTEGER) AS doc_len,
+      CASE WHEN length(trim(norm_text)) = 0 THEN 0 ELSE CAST(len(string_split(trim(regexp_replace(norm_text, ' +', ' ', 'g')), ' ')) AS INTEGER) END AS doc_len,
       domain_id,
       vocabulary_id,
       standard_concept,
