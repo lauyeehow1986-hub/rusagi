@@ -17,7 +17,8 @@ usg_match_profile(
   review_threshold = 0.75,
   block_phi = TRUE,
   abstain_below = 0,
-  strict_code_guard = FALSE
+  strict_code_guard = FALSE,
+  phi_action = c("block", "redact_and_map")
 )
 }
 \arguments{
@@ -68,6 +69,13 @@ external escalation on flagged terms. Default \code{TRUE}.}
 digit SNOMED/RxNorm or hyphenated LOINC codes missing from local vocab)
 from auto-approving to \code{"tier1_auto"} via lexical text heuristics alone.
 Default \code{FALSE}.}
+
+\item{phi_action}{How detected PHI tokens in source codes/labels are handled
+when \code{block_phi = TRUE}: \code{"block"} (default; fail closed as \code{PHI_BLOCKED})
+or \code{"redact_and_map"} (strip detected inline PII tokens locally, keep
+external escalation/reranker disabled for that row, and map any remaining
+clinical phrase strictly inside the air-gapped index; pure-PHI or >200-char
+notes still fail closed as \code{PHI_BLOCKED}).}
 }
 \value{
 An S3 object of class \code{"usg_match_profile"}.

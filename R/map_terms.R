@@ -232,11 +232,31 @@ usg_map_terms <- function(
   phi <- .usg_detect_phi_terms(q_df$source_code, q_df$source_label)
   q_df$phi_flag <- phi$phi_flag
   q_df$phi_reason <- phi$phi_reason
+
+  phi_act <- profile$phi_action %||% "block"
+  if (isTRUE(profile$block_phi) && identical(phi_act, "redact_and_map") && any(q_df$phi_flag)) {
+    idx_phi <- which(q_df$phi_flag)
+    q_df$source_label[idx_phi] <- .usg_redact_phi_text(q_df$source_label[idx_phi])
+    q_df$source_code[idx_phi] <- .usg_redact_phi_text(q_df$source_code[idx_phi])
+    blank_phi_code <- idx_phi[!nzchar(q_df$source_code[idx_phi])]
+    if (length(blank_phi_code) > 0L) {
+      q_df$source_code[blank_phi_code] <- paste0("REDACTED_", q_df$term_index[blank_phi_code])
+    }
+  }
+
   q_df$norm_code <- tolower(trimws(q_df$source_code))
   q_df$clean_query <- .usg_clean_text(q_df$source_label)
   q_df$norm_query <- .usg_normalize_text(q_df$source_label, profile = profile)
 
-  active <- q_df[!(q_df$phi_flag & isTRUE(profile$block_phi)), , drop = FALSE]
+  q_df$phi_blocked <- if (!isTRUE(profile$block_phi)) {
+    rep(FALSE, nrow(q_df))
+  } else if (identical(phi_act, "redact_and_map")) {
+    q_df$phi_flag & !nzchar(q_df$clean_query)
+  } else {
+    q_df$phi_flag
+  }
+
+  active <- q_df[!q_df$phi_blocked, , drop = FALSE]
   cand_parts <- list()
 
   if (nrow(active) > 0L) {
@@ -720,7 +740,7 @@ usg_map_terms <- function(
   map_rows <- vector("list", nrow(q_df))
   for (i in seq_len(nrow(q_df))) {
     qi <- q_df[i, , drop = FALSE]
-    is_blocked <- isTRUE(qi$phi_flag) && isTRUE(profile$block_phi)
+    is_blocked <- isTRUE(qi$phi_blocked)
     hit <- top1[top1$term_index == qi$term_index, , drop = FALSE]
     is_abstained <- FALSE
     if (!is_blocked && nrow(hit) > 0L && (profile$abstain_below %||% 0.0) > 0.0) {
@@ -803,7 +823,7 @@ usg_map_terms <- function(
         mapping_justification = if (identical(hit$match_method[[1L]], "escalator")) "semapv:SemanticSimilarityThresholdMatching" else "semapv:LexicalMatching",
         reviewer_id = "",
         reviewed_at_utc = "",
-        comment = "",
+        comment = if (isTRUE(qi$phi_flag)) paste0("Redacted PHI before local map: ", qi$phi_reason) else "",
         stringsAsFactors = FALSE
       )
     }

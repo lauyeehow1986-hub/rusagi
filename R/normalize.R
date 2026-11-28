@@ -41,6 +41,12 @@
 #'   digit SNOMED/RxNorm or hyphenated LOINC codes missing from local vocab)
 #'   from auto-approving to `"tier1_auto"` via lexical text heuristics alone.
 #'   Default `FALSE`.
+#' @param phi_action How detected PHI tokens in source codes/labels are handled
+#'   when `block_phi = TRUE`: `"block"` (default; fail closed as `PHI_BLOCKED`)
+#'   or `"redact_and_map"` (strip detected inline PII tokens locally, keep
+#'   external escalation/reranker disabled for that row, and map any remaining
+#'   clinical phrase strictly inside the air-gapped index; pure-PHI or >200-char
+#'   notes still fail closed as `PHI_BLOCKED`).
 #'
 #' @return An S3 object of class `"usg_match_profile"`.
 #' @export
@@ -61,9 +67,11 @@ usg_match_profile <- function(
   review_threshold = 0.75,
   block_phi = TRUE,
   abstain_below = 0.0,
-  strict_code_guard = FALSE
+  strict_code_guard = FALSE,
+  phi_action = c("block", "redact_and_map")
 ) {
   preset <- match.arg(preset)
+  phi_action <- match.arg(phi_action)
 
   if (!is.numeric(auto_threshold) || length(auto_threshold) != 1L ||
       is.na(auto_threshold) || auto_threshold <= 0 || auto_threshold > 1) {
@@ -117,7 +125,8 @@ usg_match_profile <- function(
       review_threshold = as.numeric(review_threshold),
       block_phi = isTRUE(block_phi),
       abstain_below = as.numeric(abstain_below),
-      strict_code_guard = isTRUE(strict_code_guard)
+      strict_code_guard = isTRUE(strict_code_guard),
+      phi_action = as.character(phi_action)
     ),
     class = "usg_match_profile"
   )
@@ -134,10 +143,11 @@ print.usg_match_profile <- function(x, ...) {
     as.character(x$strip_dosage_noise)
   ))
   cat(sprintf(
-    "  tiers: auto >= %.2f | hitl >= %.2f | block_phi: %s\n",
+    "  tiers: auto >= %.2f | hitl >= %.2f | block_phi: %s (%s)\n",
     x$auto_threshold,
     x$review_threshold,
-    as.character(x$block_phi)
+    as.character(x$block_phi),
+    as.character(x$phi_action %||% "block")
   ))
   cat(sprintf("  vocabularies: %s\n", paste(x$target_vocabularies, collapse = ", ")))
   invisible(x)
@@ -281,6 +291,31 @@ print.usg_match_profile <- function(x, ...) {
   out
 }
 
+.usg_phi_patterns <- function() {
+  list(
+    SG_NRIC_FIN = "\\b[STFGMstfgm][0-9]{7}[A-Za-z]\\b",
+    US_SSN = "\\b[0-9]{3}-[0-9]{2}-[0-9]{4}\\b",
+    EMAIL = "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+    UUID_GUID = "\\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\b",
+    IPV4 = "\\b([0-9]{1,3}\\.){3}[0-9]{1,3}\\b",
+    PHONE = "(\\+[0-9]{1,3}[\\s-][0-9]{4,}|\\([0-9]{3}\\)[\\s-]?[0-9]{3}-[0-9]{4}|\\b(tel|phone|mobile)[\\s:]+[+]?[0-9][0-9\\s-]{6,}[0-9])",
+    PATIENT_ID = "\\b(MRN|ACC|PAT|NRIC)[-_:]?[0-9]{4,}\\b"
+  )
+}
+
+.usg_redact_phi_text <- function(x) {
+  out <- as.character(x)
+  out[is.na(out)] <- ""
+  too_long <- nchar(out) > 200L
+  out[too_long] <- ""
+  pats <- .usg_phi_patterns()
+  for (pat in pats) {
+    out[!too_long] <- gsub(pat, " ", out[!too_long], perl = TRUE)
+  }
+  out <- trimws(gsub("\\s+", " ", out))
+  out
+}
+
 .usg_detect_phi_terms <- function(codes, labels) {
   codes_c <- as.character(codes)
   codes_c[is.na(codes_c)] <- ""
@@ -294,15 +329,7 @@ print.usg_match_profile <- function(x, ...) {
   codes_c <- rep_len(codes_c, n)
   labels_c <- rep_len(labels_c, n)
 
-  patterns <- list(
-    SG_NRIC_FIN = "\\b[STFGMstfgm][0-9]{7}[A-Za-z]\\b",
-    US_SSN = "\\b[0-9]{3}-[0-9]{2}-[0-9]{4}\\b",
-    EMAIL = "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
-    UUID_GUID = "\\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\b",
-    IPV4 = "\\b([0-9]{1,3}\\.){3}[0-9]{1,3}\\b",
-    PHONE = "(\\+[0-9]{1,3}[\\s-][0-9]{4,}|\\([0-9]{3}\\)[\\s-]?[0-9]{3}-[0-9]{4}|\\b(tel|phone|mobile)[\\s:]+[+]?[0-9][0-9\\s-]{6,}[0-9])",
-    PATIENT_ID = "\\b(MRN|ACC|PAT|NRIC)[-_:]?[0-9]{4,}\\b"
-  )
+  patterns <- .usg_phi_patterns()
 
   phi_flag <- logical(n)
   phi_reason <- character(n)
