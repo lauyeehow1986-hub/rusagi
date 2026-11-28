@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">rusagi</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,6 +33,20 @@
       <small>Source: <a href="https://github.com/lauyeehow1986-hub/rusagi/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.2.1" id="rusagi-021">rusagi 0.2.1<a class="anchor" aria-label="anchor" href="#rusagi-021"></a></h2>
+<ul><li>
+<strong>Optional local inline PII redaction mode (<code>phi_action = c("block", "redact_and_map")</code>)</strong>: While <code>phi_action = "block"</code> remains the strict default (<code>PHI_BLOCKED</code>), <code>usg_match_profile(..., phi_action = "redact_and_map")</code> now strips inline PII tokens (Singapore NRIC/FIN, US SSN, email, UUID, IPv4, phone, MRN/ACC/PAT IDs) locally via <code>.usg_redact_phi_text()</code> and maps any remaining clinical phrase strictly inside the local DuckDB index (e.g., <code>"S1234567A HTN"</code> -&gt; <code>"HTN"</code> -&gt; <code>320128</code> Essential hypertension). Pure-PHI inputs and <code>&gt;200</code>-character notes continue to fail closed as <code>PHI_BLOCKED</code>, and <code>phi_flag == TRUE</code> rows remain permanently blocked from both <code>escalator</code> and <code>reranker</code>.</li>
+</ul></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.2.0" id="rusagi-020">rusagi 0.2.0<a class="anchor" aria-label="anchor" href="#rusagi-020"></a></h2>
+<ul><li>
+<strong>Expanded Singapore / Commonwealth normalization &amp; dosage-noise stripping</strong>: Added ward/formulary generic-brand rules (<code>panadol</code> -&gt; <code>acetaminophen</code>, <code>glucophage</code> -&gt; <code>metformin</code>, <code>lipitor</code> -&gt; <code>atorvastatin</code>, <code>norvasc</code> -&gt; <code>amlodipine</code>, <code>ventolin</code> -&gt; <code>albuterol</code>, <code>lasix</code> -&gt; <code>furosemide</code>, <code>plavix</code> -&gt; <code>clopidogrel</code>, <code>augmentin</code> -&gt; <code>amoxicillin clavulanate</code>), clinical abbreviations (<code>nstemi</code>, <code>stemi</code>, <code>cva</code>, <code>dvt</code>, <code>esrd</code>/<code>esrf</code>, <code>hld</code>, <code>ihd</code>, <code>cad</code>, <code>pci</code>, <code>cabg</code>, <code>egfr</code>, <code>ft4</code>, <code>tsh</code>, <code>lft</code>), and dosing suffix stripping (<code>od</code>, <code>bd</code>, <code>bid</code>, <code>tid</code>, <code>tds</code>, <code>qds</code>, <code>qid</code>, <code>prn</code>, <code>on</code>, <code>om</code>, <code>sr</code>, <code>er</code>, <code>mr</code>, <code>cr</code>, <code>xr</code>, <code>neb</code>, <code>puff</code>, leading <code>"T. "</code>) in <code>usg_match_profile(..., strip_dosage_noise = TRUE)</code>.</li>
+<li>
+<strong>Anti-drift abstention &amp; strict coded-term guardrails</strong>: Added <code>abstain_below</code> (cleanly abstains low-confidence lexical guesses as <code>"UNMAPPED"</code> / <code>"abstained"</code>) and <code>strict_code_guard</code> (prevents unmatched numeric SNOMED/RxNorm/LOINC codes from auto-approving to <code>"tier1_auto"</code>).</li>
+<li>
+<strong>Pluggable Zero-PHI local <code>reranker</code> hook</strong>: Added <code>reranker = NULL</code> to <code><a href="../reference/usg_map_terms.html">usg_map_terms()</a></code> for custom local semantic/ONNX reranking strictly on non-PHI rows without adding heavy runtime dependencies.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="rusagi-010">rusagi 0.1.0<a class="anchor" aria-label="anchor" href="#rusagi-010"></a></h2>
 <ul><li>Initial release of <strong>rusagi</strong>, a pure-R, zero-Java terminology mapping engine replacing OHDSI Usagi for OMOP Common Data Model (CDM) ETL workflows.</li>

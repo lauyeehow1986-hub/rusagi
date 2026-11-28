@@ -20,7 +20,10 @@ usg_match_profile(
   custom_synonyms = NULL,
   auto_threshold = 0.98,
   review_threshold = 0.75,
-  block_phi = TRUE
+  block_phi = TRUE,
+  abstain_below = 0,
+  strict_code_guard = FALSE,
+  phi_action = c("block", "redact_and_map")
 )
 ```
 
@@ -84,6 +87,29 @@ usg_match_profile(
   Logical; enforce Zero-PHI guard before matching and refuse external
   escalation on flagged terms. Default `TRUE`.
 
+- abstain_below:
+
+  Optional minimum lexical confidence threshold in
+  `[0, review_threshold]` below which non-exact candidates abstain
+  cleanly as `"UNMAPPED"` instead of emitting low-confidence fuzzy
+  matches. Default `0.0` (disabled).
+
+- strict_code_guard:
+
+  Logical; prevent unmatched coded terms (e.g., 5+ digit SNOMED/RxNorm
+  or hyphenated LOINC codes missing from local vocab) from
+  auto-approving to `"tier1_auto"` via lexical text heuristics alone.
+  Default `FALSE`.
+
+- phi_action:
+
+  How detected PHI tokens in source codes/labels are handled when
+  `block_phi = TRUE`: `"block"` (default; fail closed as `PHI_BLOCKED`)
+  or `"redact_and_map"` (strip detected inline PII tokens locally, keep
+  external escalation/reranker disabled for that row, and map any
+  remaining clinical phrase strictly inside the air-gapped index;
+  pure-PHI or \>200-char notes still fail closed as `PHI_BLOCKED`).
+
 ## Value
 
 An S3 object of class `"usg_match_profile"`.
@@ -95,6 +121,6 @@ prof <- usg_match_profile("sg", strip_dosage_noise = TRUE)
 print(prof)
 #> <usg_match_profile preset='sg'>
 #>   standard_only: TRUE | abbreviations: TRUE | commonwealth: TRUE | strip_dosage: TRUE
-#>   tiers: auto >= 0.98 | hitl >= 0.75 | block_phi: TRUE
+#>   tiers: auto >= 0.98 | hitl >= 0.75 | block_phi: TRUE (block)
 #>   vocabularies: SNOMED, RxNorm, RxNorm Extension, LOINC, UCUM, ICD10AM, SMST, SDD
 ```

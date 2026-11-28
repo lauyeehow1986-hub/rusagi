@@ -13,7 +13,7 @@ safeguards for usg_map_terms()."><meta property="og:image" content="https://lauy
 
     <a class="navbar-brand me-2" href="../index.html">rusagi</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -60,7 +60,10 @@ safeguards for <code><a href="usg_map_terms.html">usg_map_terms()</a></code>.</p
 <span>  custom_synonyms <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  auto_threshold <span class="op">=</span> <span class="fl">0.98</span>,</span>
 <span>  review_threshold <span class="op">=</span> <span class="fl">0.75</span>,</span>
-<span>  block_phi <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  block_phi <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  abstain_below <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  strict_code_guard <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  phi_action <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"block"</span>, <span class="st">"redact_and_map"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -127,6 +130,29 @@ to <code>"tier3_escalate"</code>). Default <code>0.75</code>.</p></dd>
 <dd><p>Logical; enforce Zero-PHI guard before matching and refuse
 external escalation on flagged terms. Default <code>TRUE</code>.</p></dd>
 
+
+<dt id="arg-abstain-below">abstain_below<a class="anchor" aria-label="anchor" href="#arg-abstain-below"></a></dt>
+<dd><p>Optional minimum lexical confidence threshold in
+<code>[0, review_threshold]</code> below which non-exact candidates abstain cleanly as
+<code>"UNMAPPED"</code> instead of emitting low-confidence fuzzy matches. Default
+<code>0.0</code> (disabled).</p></dd>
+
+
+<dt id="arg-strict-code-guard">strict_code_guard<a class="anchor" aria-label="anchor" href="#arg-strict-code-guard"></a></dt>
+<dd><p>Logical; prevent unmatched coded terms (e.g., 5+
+digit SNOMED/RxNorm or hyphenated LOINC codes missing from local vocab)
+from auto-approving to <code>"tier1_auto"</code> via lexical text heuristics alone.
+Default <code>FALSE</code>.</p></dd>
+
+
+<dt id="arg-phi-action">phi_action<a class="anchor" aria-label="anchor" href="#arg-phi-action"></a></dt>
+<dd><p>How detected PHI tokens in source codes/labels are handled
+when <code>block_phi = TRUE</code>: <code>"block"</code> (default; fail closed as <code>PHI_BLOCKED</code>)
+or <code>"redact_and_map"</code> (strip detected inline PII tokens locally, keep
+external escalation/reranker disabled for that row, and map any remaining
+clinical phrase strictly inside the air-gapped index; pure-PHI or &gt;200-char
+notes still fail closed as <code>PHI_BLOCKED</code>).</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -139,7 +165,7 @@ external escalation on flagged terms. Default <code>TRUE</code>.</p></dd>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">prof</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;usg_match_profile preset='sg'&gt;</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   standard_only: TRUE | abbreviations: TRUE | commonwealth: TRUE | strip_dosage: TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   tiers: auto &gt;= 0.98 | hitl &gt;= 0.75 | block_phi: TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   tiers: auto &gt;= 0.98 | hitl &gt;= 0.75 | block_phi: TRUE (block)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   vocabularies: SNOMED, RxNorm, RxNorm Extension, LOINC, UCUM, ICD10AM, SMST, SDD</span>
 </code></pre></div>
     </div>

@@ -26,7 +26,8 @@ usg_map_terms(
   vocab_col = NULL,
   top_k = 5L,
   resolve_standard = TRUE,
-  escalator = NULL
+  escalator = NULL,
+  reranker = NULL
 )
 ```
 
@@ -83,6 +84,13 @@ usg_map_terms(
   Optional `function(term_row, profile)` callback (such as
   [`usg_omophub_escalator()`](https://lauyeehow1986-hub.github.io/rusagi/reference/usg_omophub_escalator.md))
   called strictly for non-PHI Tier-3 terms.
+
+- reranker:
+
+  Optional `function(query_df, candidates_df, profile)` local reranking
+  hook (e.g., an air-gapped ONNX/SapBERT cosine reranker) called
+  strictly on non-PHI rows after lexical candidate retrieval to return
+  updated `candidates_df` scores. Default `NULL`.
 
 ## Value
 

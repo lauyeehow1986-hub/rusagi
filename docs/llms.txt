@@ -47,7 +47,7 @@ extract, transform, and load preparation.
 
 Install the development version from ‘GitHub’:
 
-`# install.packages("remotes")`` ``remotes``::`[`install_github`](https://remotes.r-lib.org/reference/install_github.html)`(``"lauyeehow1986-hub/rusagi"``)`` `` ``# Or using pak:`` ``# pak::pak("lauyeehow1986-hub/rusagi")`
+`# install.packages("remotes")`` ``remotes``::`[`install_github`](https://rdrr.io/pkg/remotes/man/install_github.html)`(``"lauyeehow1986-hub/rusagi"``)`` `` ``# Or using pak:`` ``# pak::pak("lauyeehow1986-hub/rusagi")`
 
 Optional suggested packages enable interactive curation (`shiny`, `DT`)
 and live Tier-3 vocabulary escalation via ‘REST’ (`httr2`, `jsonlite`):

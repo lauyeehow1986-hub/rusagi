@@ -1,5 +1,43 @@
 # Changelog
 
+## rusagi 0.2.1
+
+- **Optional local inline PII redaction mode
+  (`phi_action = c("block", "redact_and_map")`)**: While
+  `phi_action = "block"` remains the strict default (`PHI_BLOCKED`),
+  `usg_match_profile(..., phi_action = "redact_and_map")` now strips
+  inline PII tokens (Singapore NRIC/FIN, US SSN, email, UUID, IPv4,
+  phone, MRN/ACC/PAT IDs) locally via `.usg_redact_phi_text()` and maps
+  any remaining clinical phrase strictly inside the local DuckDB index
+  (e.g., `"S1234567A HTN"` -\> `"HTN"` -\> `320128` Essential
+  hypertension). Pure-PHI inputs and `>200`-character notes continue to
+  fail closed as `PHI_BLOCKED`, and `phi_flag == TRUE` rows remain
+  permanently blocked from both `escalator` and `reranker`.
+
+## rusagi 0.2.0
+
+- **Expanded Singapore / Commonwealth normalization & dosage-noise
+  stripping**: Added ward/formulary generic-brand rules (`panadol` -\>
+  `acetaminophen`, `glucophage` -\> `metformin`, `lipitor` -\>
+  `atorvastatin`, `norvasc` -\> `amlodipine`, `ventolin` -\>
+  `albuterol`, `lasix` -\> `furosemide`, `plavix` -\> `clopidogrel`,
+  `augmentin` -\> `amoxicillin clavulanate`), clinical abbreviations
+  (`nstemi`, `stemi`, `cva`, `dvt`, `esrd`/`esrf`, `hld`, `ihd`, `cad`,
+  `pci`, `cabg`, `egfr`, `ft4`, `tsh`, `lft`), and dosing suffix
+  stripping (`od`, `bd`, `bid`, `tid`, `tds`, `qds`, `qid`, `prn`, `on`,
+  `om`, `sr`, `er`, `mr`, `cr`, `xr`, `neb`, `puff`, leading `"T. "`) in
+  `usg_match_profile(..., strip_dosage_noise = TRUE)`.
+- **Anti-drift abstention & strict coded-term guardrails**: Added
+  `abstain_below` (cleanly abstains low-confidence lexical guesses as
+  `"UNMAPPED"` / `"abstained"`) and `strict_code_guard` (prevents
+  unmatched numeric SNOMED/RxNorm/LOINC codes from auto-approving to
+  `"tier1_auto"`).
+- **Pluggable Zero-PHI local `reranker` hook**: Added `reranker = NULL`
+  to
+  [`usg_map_terms()`](https://lauyeehow1986-hub.github.io/rusagi/reference/usg_map_terms.md)
+  for custom local semantic/ONNX reranking strictly on non-PHI rows
+  without adding heavy runtime dependencies.
+
 ## rusagi 0.1.0
 
 - Initial release of **rusagi**, a pure-R, zero-Java terminology mapping

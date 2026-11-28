@@ -23,7 +23,7 @@ and optionally escalates low-confidence non-PHI terms via escalator.
 
     <a class="navbar-brand me-2" href="../index.html">rusagi</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -72,7 +72,8 @@ and optionally escalates low-confidence non-PHI terms via <code>escalator</code>
 <span>  vocab_col <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  top_k <span class="op">=</span> <span class="fl">5L</span>,</span>
 <span>  resolve_standard <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  escalator <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  escalator <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  reranker <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -126,6 +127,13 @@ concept is non-standard. Default <code>TRUE</code>.</p></dd>
 <dt id="arg-escalator">escalator<a class="anchor" aria-label="anchor" href="#arg-escalator"></a></dt>
 <dd><p>Optional <code>function(term_row, profile)</code> callback (such as
 <code><a href="usg_omophub_escalator.html">usg_omophub_escalator()</a></code>) called strictly for non-PHI Tier-3 terms.</p></dd>
+
+
+<dt id="arg-reranker">reranker<a class="anchor" aria-label="anchor" href="#arg-reranker"></a></dt>
+<dd><p>Optional <code>function(query_df, candidates_df, profile)</code> local
+reranking hook (e.g., an air-gapped ONNX/SapBERT cosine reranker) called
+strictly on non-PHI rows after lexical candidate retrieval to return
+updated <code>candidates_df</code> scores. Default <code>NULL</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
