@@ -15,7 +15,9 @@ usg_match_profile(
   custom_synonyms = NULL,
   auto_threshold = 0.98,
   review_threshold = 0.75,
-  block_phi = TRUE
+  block_phi = TRUE,
+  abstain_below = 0,
+  strict_code_guard = FALSE
 )
 }
 \arguments{
@@ -56,6 +58,16 @@ to \code{"tier3_escalate"}). Default \code{0.75}.}
 
 \item{block_phi}{Logical; enforce Zero-PHI guard before matching and refuse
 external escalation on flagged terms. Default \code{TRUE}.}
+
+\item{abstain_below}{Optional minimum lexical confidence threshold in
+\verb{[0, review_threshold]} below which non-exact candidates abstain cleanly as
+\code{"UNMAPPED"} instead of emitting low-confidence fuzzy matches. Default
+\code{0.0} (disabled).}
+
+\item{strict_code_guard}{Logical; prevent unmatched coded terms (e.g., 5+
+digit SNOMED/RxNorm or hyphenated LOINC codes missing from local vocab)
+from auto-approving to \code{"tier1_auto"} via lexical text heuristics alone.
+Default \code{FALSE}.}
 }
 \value{
 An S3 object of class \code{"usg_match_profile"}.

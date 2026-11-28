@@ -183,6 +183,10 @@ usg_omophub_escalator <- function(
 #'   concept is non-standard. Default `TRUE`.
 #' @param escalator Optional `function(term_row, profile)` callback (such as
 #'   `usg_omophub_escalator()`) called strictly for non-PHI Tier-3 terms.
+#' @param reranker Optional `function(query_df, candidates_df, profile)` local
+#'   reranking hook (e.g., an air-gapped ONNX/SapBERT cosine reranker) called
+#'   strictly on non-PHI rows after lexical candidate retrieval to return
+#'   updated `candidates_df` scores. Default `NULL`.
 #'
 #' @return An S3 object of class `"usg_mapping_result"`.
 #' @export
@@ -212,7 +216,8 @@ usg_map_terms <- function(
   vocab_col = NULL,
   top_k = 5L,
   resolve_standard = TRUE,
-  escalator = NULL
+  escalator = NULL,
+  reranker = NULL
 ) {
   con <- .ensure_index_con(index)
   if (!inherits(profile, "usg_match_profile")) {
@@ -608,6 +613,40 @@ usg_map_terms <- function(
     cand_df <- empty_cands
   }
 
+  # Optional pluggable local neural/semantic reranker (Zero-PHI guarded)
+  if (!is.null(reranker)) {
+    if (!is.function(reranker)) {
+      stop("`reranker` must be a function(query_df, candidates_df, profile).", call. = FALSE)
+    }
+    safe_q <- q_df[!q_df$phi_flag, , drop = FALSE]
+    safe_idx <- safe_q$term_index
+    safe_cands <- cand_df[cand_df$term_index %in% safe_idx, , drop = FALSE]
+    if (nrow(safe_q) > 0L) {
+      rr_df <- tryCatch(reranker(safe_q, safe_cands, profile), error = function(e) {
+        message(sprintf("Reranker failed gracefully: %s", e$message))
+        NULL
+      })
+      req_rr <- c("term_index", "concept_id", "match_score")
+      if (is.data.frame(rr_df) && nrow(rr_df) > 0L && all(req_rr %in% names(rr_df))) {
+        rr_df <- rr_df[rr_df$term_index %in% safe_idx, , drop = FALSE]
+        if (nrow(rr_df) > 0L) {
+          cand_cols <- names(cand_df)
+          keep_other <- cand_df[!(cand_df$term_index %in% unique(rr_df$term_index)), , drop = FALSE]
+          for (col_m in setdiff(cand_cols, names(rr_df))) {
+            rr_df[[col_m]] <- if (grepl("id$|rank$|term_index$", col_m)) NA_integer_ else ""
+          }
+          cand_df <- rbind(keep_other, rr_df[, cand_cols, drop = FALSE])
+          ord <- order(cand_df$term_index, -as.numeric(cand_df$match_score), cand_df$concept_id)
+          cand_df <- cand_df[ord, , drop = FALSE]
+          dedup <- !duplicated(paste(cand_df$term_index, cand_df$concept_id, sep = "|"))
+          cand_df <- cand_df[dedup, , drop = FALSE]
+          cand_df$rank <- as.integer(stats::ave(seq_len(nrow(cand_df)), cand_df$term_index, FUN = seq_along))
+          cand_df <- cand_df[cand_df$rank <= top_k, , drop = FALSE]
+        }
+      }
+    }
+  }
+
   # Optional Tier-3 Zero-PHI escalation
   if (!is.null(escalator)) {
     if (!is.function(escalator)) {
@@ -663,6 +702,19 @@ usg_map_terms <- function(
   }
   rownames(cand_df) <- NULL
 
+  # Enforce strict_code_guard: coded identifiers missing exact_code match cannot auto-approve
+  if (isTRUE(profile$strict_code_guard) && nrow(cand_df) > 0L) {
+    is_coded_term <- grepl("^([0-9]{5,}|[0-9]+-[0-9])$", trimws(cand_df$source_code))
+    not_exact <- !(cand_df$match_method %in% c("exact_code", "escalator"))
+    guard_idx <- is_coded_term & not_exact & cand_df$match_score >= profile$auto_threshold
+    if (any(guard_idx)) {
+      cand_df$match_score[guard_idx] <- round(max(0.0, profile$auto_threshold - 0.01), 4)
+      ord <- order(cand_df$term_index, -cand_df$match_score, cand_df$concept_id)
+      cand_df <- cand_df[ord, , drop = FALSE]
+      cand_df$rank <- as.integer(stats::ave(seq_len(nrow(cand_df)), cand_df$term_index, FUN = seq_along))
+    }
+  }
+
   # Assemble primary mapping row per term
   top1 <- cand_df[cand_df$rank == 1L, , drop = FALSE]
   map_rows <- vector("list", nrow(q_df))
@@ -670,8 +722,14 @@ usg_map_terms <- function(
     qi <- q_df[i, , drop = FALSE]
     is_blocked <- isTRUE(qi$phi_flag) && isTRUE(profile$block_phi)
     hit <- top1[top1$term_index == qi$term_index, , drop = FALSE]
-    if (is_blocked || nrow(hit) == 0L) {
-      sc <- 0.0
+    is_abstained <- FALSE
+    if (!is_blocked && nrow(hit) > 0L && (profile$abstain_below %||% 0.0) > 0.0) {
+      if ((hit$match_method[[1L]] %in% c("bm25", "trigram")) && as.numeric(hit$match_score[[1L]]) < profile$abstain_below) {
+        is_abstained <- TRUE
+      }
+    }
+    if (is_blocked || nrow(hit) == 0L || is_abstained) {
+      sc <- if (is_abstained) round(as.numeric(hit$match_score[[1L]]), 4) else 0.0
       tier <- if (is_blocked) "phi_blocked" else "tier3_escalate"
       st <- if (is_blocked) "PHI_BLOCKED" else "UNMAPPED"
       map_rows[[i]] <- data.frame(
@@ -694,7 +752,7 @@ usg_map_terms <- function(
         concept_code = NA_character_,
         matched_concept_id = NA_integer_,
         match_score = sc,
-        match_method = if (is_blocked) "phi_blocked" else "unmapped",
+        match_method = if (is_blocked) "phi_blocked" else if (is_abstained) "abstained" else "unmapped",
         tier = tier,
         mapping_status = st,
         equivalence = "UNMATCHED",
@@ -702,7 +760,7 @@ usg_map_terms <- function(
         mapping_justification = "semapv:LexicalMatching",
         reviewer_id = "",
         reviewed_at_utc = "",
-        comment = if (is_blocked) paste0("Blocked PHI: ", qi$phi_reason) else "",
+        comment = if (is_blocked) paste0("Blocked PHI: ", qi$phi_reason) else if (is_abstained) sprintf("Abstained below %.2f threshold", profile$abstain_below) else "",
         stringsAsFactors = FALSE
       )
     } else {

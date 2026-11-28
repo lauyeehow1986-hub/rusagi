@@ -15,7 +15,8 @@ usg_map_terms(
   vocab_col = NULL,
   top_k = 5L,
   resolve_standard = TRUE,
-  escalator = NULL
+  escalator = NULL,
+  reranker = NULL
 )
 }
 \arguments{
@@ -44,6 +45,11 @@ concept is non-standard. Default \code{TRUE}.}
 
 \item{escalator}{Optional \verb{function(term_row, profile)} callback (such as
 \code{usg_omophub_escalator()}) called strictly for non-PHI Tier-3 terms.}
+
+\item{reranker}{Optional \verb{function(query_df, candidates_df, profile)} local
+reranking hook (e.g., an air-gapped ONNX/SapBERT cosine reranker) called
+strictly on non-PHI rows after lexical candidate retrieval to return
+updated \code{candidates_df} scores. Default \code{NULL}.}
 }
 \value{
 An S3 object of class \code{"usg_mapping_result"}.

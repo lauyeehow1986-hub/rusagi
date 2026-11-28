@@ -33,6 +33,14 @@
 #'   to `"tier3_escalate"`). Default `0.75`.
 #' @param block_phi Logical; enforce Zero-PHI guard before matching and refuse
 #'   external escalation on flagged terms. Default `TRUE`.
+#' @param abstain_below Optional minimum lexical confidence threshold in
+#'   `[0, review_threshold]` below which non-exact candidates abstain cleanly as
+#'   `"UNMAPPED"` instead of emitting low-confidence fuzzy matches. Default
+#'   `0.0` (disabled).
+#' @param strict_code_guard Logical; prevent unmatched coded terms (e.g., 5+
+#'   digit SNOMED/RxNorm or hyphenated LOINC codes missing from local vocab)
+#'   from auto-approving to `"tier1_auto"` via lexical text heuristics alone.
+#'   Default `FALSE`.
 #'
 #' @return An S3 object of class `"usg_match_profile"`.
 #' @export
@@ -51,7 +59,9 @@ usg_match_profile <- function(
   custom_synonyms = NULL,
   auto_threshold = 0.98,
   review_threshold = 0.75,
-  block_phi = TRUE
+  block_phi = TRUE,
+  abstain_below = 0.0,
+  strict_code_guard = FALSE
 ) {
   preset <- match.arg(preset)
 
@@ -62,6 +72,10 @@ usg_match_profile <- function(
   if (!is.numeric(review_threshold) || length(review_threshold) != 1L ||
       is.na(review_threshold) || review_threshold < 0 || review_threshold > auto_threshold) {
     stop("`review_threshold` must be in [0, auto_threshold].", call. = FALSE)
+  }
+  if (!is.numeric(abstain_below) || length(abstain_below) != 1L ||
+      is.na(abstain_below) || abstain_below < 0 || abstain_below > review_threshold) {
+    stop("`abstain_below` must be a numeric scalar in [0, review_threshold].", call. = FALSE)
   }
 
   default_vocabs <- switch(
@@ -101,7 +115,9 @@ usg_match_profile <- function(
       custom_synonyms = custom_synonyms,
       auto_threshold = as.numeric(auto_threshold),
       review_threshold = as.numeric(review_threshold),
-      block_phi = isTRUE(block_phi)
+      block_phi = isTRUE(block_phi),
+      abstain_below = as.numeric(abstain_below),
+      strict_code_guard = isTRUE(strict_code_guard)
     ),
     class = "usg_match_profile"
   )
@@ -164,7 +180,15 @@ print.usg_match_profile <- function(x, ...) {
     "\\bhypoglycaemia\\b" = "hypoglycemia",
     "\\bsulphate\\b" = "sulfate",
     "\\btumour\\b" = "tumor",
-    "\\bfoetal\\b" = "fetal"
+    "\\bfoetal\\b" = "fetal",
+    "\\bpanadol\\b" = "acetaminophen",
+    "\\bglucophage\\b" = "metformin",
+    "\\blipitor\\b" = "atorvastatin",
+    "\\bnorvasc\\b" = "amlodipine",
+    "\\bventolin\\b" = "albuterol",
+    "\\blasix\\b" = "furosemide",
+    "\\bplavix\\b" = "clopidogrel",
+    "\\baugmentin\\b" = "amoxicillin clavulanate"
   )
 }
 
@@ -179,11 +203,22 @@ print.usg_match_profile <- function(x, ...) {
     "\\bchf\\b" = "congestive heart failure",
     "\\bhf\\b" = "heart failure",
     "\\bami\\b" = "acute myocardial infarction",
+    "\\bnstemi\\b" = "non st elevation myocardial infarction",
+    "\\bstemi\\b" = "st elevation myocardial infarction",
     "\\bafib\\b" = "atrial fibrillation",
     "\\bcopd\\b" = "chronic obstructive pulmonary disease",
     "\\buti\\b" = "urinary tract infection",
     "\\bgerd\\b" = "gastroesophageal reflux disease",
     "\\bgord\\b" = "gastroesophageal reflux disease",
+    "\\bcva\\b" = "cerebrovascular accident",
+    "\\bdvt\\b" = "deep venous thrombosis",
+    "\\besrd\\b" = "end stage renal disease",
+    "\\besrf\\b" = "end stage renal disease",
+    "\\bhld\\b" = "hyperlipidemia",
+    "\\bihd\\b" = "ischemic heart disease",
+    "\\bcad\\b" = "coronary artery disease",
+    "\\bpci\\b" = "percutaneous coronary intervention",
+    "\\bcabg\\b" = "coronary artery bypass graft",
     "\\bsob\\b" = "shortness of breath",
     "\\bcxr\\b" = "chest x ray",
     "\\becg\\b" = "electrocardiogram",
@@ -191,6 +226,10 @@ print.usg_match_profile <- function(x, ...) {
     "\\bfbc\\b" = "complete blood count",
     "\\bcbc\\b" = "complete blood count",
     "\\bhba1c\\b" = "hemoglobin a1c",
+    "\\begfr\\b" = "estimated glomerular filtration rate",
+    "\\bft4\\b" = "free thyroxine",
+    "\\btsh\\b" = "thyroid stimulating hormone",
+    "\\blft\\b" = "liver function test",
     "\\bcrp\\b" = "c reactive protein",
     "\\bsbp\\b" = "systolic blood pressure",
     "\\bdbp\\b" = "diastolic blood pressure",
@@ -206,8 +245,9 @@ print.usg_match_profile <- function(x, ...) {
   }
 
   if (isTRUE(profile$strip_dosage_noise)) {
-    out <- gsub("\\b[0-9]+(\\s+)?(mg|mcg|ug|g|kg|ml|l|iu|meq|mmol)\\b", " ", out)
-    out <- gsub("\\b(oral|iv|im|sc|po|pr|sl|topical|tablet|tab|tabs|capsule|cap|caps|syrup|inj|injection|solution|susp|suspension|inhaler|cream|ointment)\\b", " ", out)
+    out <- gsub("^t\\s+", "", out)
+    out <- gsub("\\b[0-9]+(\\.[0-9]+)?(\\s+)?(mg|mcg|ug|g|kg|ml|l|iu|meq|mmol)\\b", " ", out)
+    out <- gsub("\\b(oral|iv|im|sc|po|pr|sl|topical|tablet|tab|tabs|capsule|cap|caps|syrup|inj|injection|solution|susp|suspension|inhaler|cream|ointment|od|bd|bid|tid|tds|qds|qid|prn|on|om|sr|er|mr|cr|xr|neb|nebulizer|patch|puff|puffs)\\b", " ", out)
     out <- trimws(gsub("\\s+", " ", out))
   }
 
